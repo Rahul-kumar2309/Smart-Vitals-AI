@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Smart Vitals AI — Real-time IoT health monitoring dashboard powered by ESP32 over Wi-Fi." />
+    <title>Smart Vitals AI</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+    <!-- Custom styles -->
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+    <!-- ═══ Emergency Overlay ═══ -->
+    <div id="emergencyOverlay" class="emergency-overlay">
+        <div class="emergency-banner">
+            <h2>🚨 CRITICAL: PATIENT FALL DETECTED 🚨</h2>
+            <p id="emergencyMsg">The MPU6050 motion sensor has detected a sudden fall — immediate medical attention required!</p>
+            <div class="flex gap-3 justify-center mt-5 flex-wrap">
+                <button onclick="dismissEmergency()">✕ Dismiss Alert</button>
+                <button onclick="muteAlarm()" id="muteAlarmBtn" class="mute-btn">🔇 Mute ESP32 Alarm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Top Bar ═══ -->
+    <header class="top-bar">
+        <div class="logo">
+            <span class="ecg-icon">💚</span>
+            <div class="logo-text">
+                <h1>Smart Vitals AI</h1>
+                <span class="subtitle">IoT Health Monitor</span>
+            </div>
+        </div>
+        <div class="controls">
+            <!-- ESP32 Wi-Fi status -->
+            <div id="espStatus" class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-white/10 bg-white/[0.03]">
+                <span class="status-dot offline" id="espDot"></span>
+                <span id="espText" class="text-gray-400">ESP32 Offline</span>
+            </div>
+
+            <!-- Device ID -->
+            <div class="text-xs text-gray-500 hidden sm:block">
+                Device: <span id="deviceId" class="text-cyan-400 font-mono">—</span>
+            </div>
+
+            <!-- Demo Mode Toggle -->
+            <div class="toggle-wrap">
+                <span>Demo HR/SpO2</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="demoToggle" />
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <!-- ═══ Main Content ═══ -->
+    <div class="main-wrapper">
+
+        <!-- ── Dashboard Column ── -->
+        <main class="dashboard">
+
+            <!-- Vitals Cards -->
+            <section class="vitals-row">
+                <!-- Heart Rate -->
+                <div class="glass-card vital-card hr" id="cardHR">
+                    <div class="label"><span>❤️</span> Heart Rate</div>
+                    <div class="value" id="valHR">--</div>
+                    <div class="unit">BPM <span class="text-xs text-gray-500 ml-1">(Demo)</span></div>
+                </div>
+
+                <!-- SpO2 -->
+                <div class="glass-card vital-card spo2" id="cardSpO2">
+                    <div class="label"><span>🫁</span> Blood Oxygen</div>
+                    <div class="value" id="valSpO2">--</div>
+                    <div class="unit">SpO2 % <span class="text-xs text-gray-500 ml-1">(Demo)</span></div>
+                </div>
+
+                <!-- Temperature (REAL DATA ONLY) -->
+                <div class="glass-card vital-card temp" id="cardTemp">
+                    <div class="label"><span>🌡️</span> Body Temperature</div>
+                    <div class="value" id="valTemp">--</div>
+                    <div class="unit">
+                        °C &nbsp;·&nbsp;
+                        <span class="text-xs text-gray-400" id="tempSource">Awaiting ESP32</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Status Bar -->
+            <div class="glass-card status-bar">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs">⚡ Risk Score:</span>
+                    <span class="risk-badge low" id="riskBadge">0 %</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs">📐 G-Force:</span>
+                    <span class="text-xs font-mono text-purple-400" id="gForceVal">— g</span>
+                </div>
+                <div class="flex items-center gap-2 ml-auto">
+                    <span class="text-xs">🔗 Backend WS:</span>
+                    <span class="status-dot offline" id="wsDot"></span>
+                    <span class="text-xs text-gray-500" id="wsStatus">Disconnected</span>
+                </div>
+            </div>
+
+            <!-- Live Vitals Chart -->
+            <div class="glass-card chart-card">
+                <h3>📈 Live Vitals Feed</h3>
+                <canvas id="vitalsChart"></canvas>
+            </div>
+
+            <!-- MPU6050 G-Force Chart (Hi-Fi) -->
+            <div class="glass-card chart-card gforce-chart-card">
+                <div class="gforce-header">
+                    <h3>🔬 Motion Sensor (MPU6050) — Realtime G-Force</h3>
+                    <span class="gforce-live-tag">● LIVE</span>
+                </div>
+                <canvas id="gforceChart"></canvas>
+            </div>
+
+        </main>
+
+        <!-- ── Chatbot Sidebar ── -->
+        <aside class="glass-card chat-sidebar">
+            <div class="chat-header">
+                <div class="avatar">🤖</div>
+                <div class="info">
+                    <h4>Dr. Aria</h4>
+                    <div class="status">
+                        <span class="status-dot online pulse-dot"></span> Online
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <!-- Welcome message injected by JS -->
+            </div>
+
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="Ask Dr. Aria…" />
+                <button id="chatSendBtn" onclick="sendChat()">➤</button>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- App logic -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
